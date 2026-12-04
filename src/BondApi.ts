@@ -160,6 +160,7 @@ export class BondApi {
   public setEgloFanPower(device: Device, on: boolean): Promise<void> {
     return this.queueRequest(device.id, on ? Action.TurnOn : Action.TurnOff, {}, true);
   }
+
   public toggleLight(device: Device): Promise<void> {
     return this.action(device, Action.ToggleLight);
   }
