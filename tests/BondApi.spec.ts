@@ -298,6 +298,20 @@ describe('BondApi', () => {
       await api.setFanSpeed(device, 3);
     });
 
+    it('retries SetSpeed when the Bond transmit queue is full', async function() {
+      this.timeout(5000);
+      const scope = nock(`http://${TEST_IP}`)
+        .matchHeader('BOND-Token', TEST_TOKEN)
+        .put('/v2/devices/fan1/actions/SetSpeed', { argument: 3 })
+        .reply(400, { _error_id: 37, _error_msg: 'transmit queue full' })
+        .put('/v2/devices/fan1/actions/SetSpeed', { argument: 3 })
+        .reply(200, {});
+
+      await api.setFanSpeed(device, 3);
+
+      scope.done();
+    });
+
     it('setBrightness sends SetBrightness with argument', async () => {
       stubAction('SetBrightness', { argument: 75 });
       await api.setBrightness(device, 75);

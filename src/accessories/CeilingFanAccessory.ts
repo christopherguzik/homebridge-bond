@@ -64,7 +64,7 @@ export class CeilingFanAccessory implements BondAccessory  {
     this.values = this.ultraLowDeviceId ? [1, 2, 3, 4, 5, 6] : Device.fanSpeeds(device);
     this.minStep = this.ultraLowDeviceId ? 100 / 6 : Math.floor(100 / this.values.length);
     this.maxValue = this.ultraLowDeviceId ? 100 : this.minStep * this.values.length;
-    if (fanSpeedValues) {
+    if (fanSpeedValues && !this.ultraLowDeviceId) {
       this.minStep = 1;
       this.maxValue = this.values.length;
     }
@@ -342,6 +342,7 @@ export class CeilingFanAccessory implements BondAccessory  {
         })
         .catch((error: string) => {
           this.platform.error(this.accessory, `Error setting fan speed: ${error}`);
+          throw error;
         });
     });
   }

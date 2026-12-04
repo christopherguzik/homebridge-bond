@@ -90,7 +90,7 @@ NOTE: If you have a "Smart by BOND" fan/device, you will need to add a Bond in t
 | Option             | Default | Explanation                                                                                                                                                         |
 | ------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `include_dimmer`   | false   | If dimming is a valid action on a device, it will be included as additional switch on the accessory. When using this feature, turn the switch on to start dimming. When you reach the brightness level you would like, turn the switch off. |
-| `fan_speed_values` | false   | Use fan speed values instead of percentages (i.e. Hey Siri set the Office Fan to 2) |
+| `fan_speed_values` | false   | Use fan speed values instead of percentages (i.e. Hey Siri set the Office Fan to 2). EGLO ultra-low fans always use percentage steps. |
 | `include_toggle_state` | false  | This will add a switch to single-action accessories to toggle the state (i.e. Shades, Fireplace, Generic, Lights). Fan speeds are not eligible for this option. |
 
 ### EGLO ultra-low configuration
@@ -122,8 +122,8 @@ optional and does not prevent the plugin from sending its action. Each mapping o
 that fan on that Bond. Other fans retain the upstream speed behavior.
 
 HomeKit speed 1 sends the Generic Device's `TurnOn` action; speeds 2-6 send normal fan speeds
-1-5. Off sends `TurnOff` to the fan. In percentage mode the steps are approximately 16.67%,
-33.33%, 50%, 66.67%, 83.33%, and 100%. With `fan_speed_values`, they are 1-6 instead.
+1-5. Off sends `TurnOff` to the fan. The HomeKit slider uses percentage steps of approximately
+16.67%, 33.33%, 50%, 66.67%, 83.33%, and 100%, even when `fan_speed_values` is enabled.
 Transmit-queue-full errors are retried twice, and `ms_between_actions` applies to retries.
 
 Bond cannot know that the Generic Device changed the fan speed. After a successful HomeKit

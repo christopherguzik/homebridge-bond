@@ -234,7 +234,7 @@ export class BondApi {
   }
 
   public setFanSpeed(device: Device, speed: CharacteristicValue): Promise<void> {
-    return this.action(device, Action.SetSpeed, { argument: speed as number });
+    return this.queueRequest(device.id, Action.SetSpeed, { argument: speed as number }, true);
   }
 
   public increaseSpeed(device: Device): Promise<void> {

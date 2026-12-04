@@ -94,7 +94,7 @@
         "type": "boolean",
         "default": false,
         "required": false,
-        "description": "Use fan speed values instead of percentages (i.e. Hey Siri set the Office Fan to 2)."
+        "description": "Use fan speed values instead of percentages (i.e. Hey Siri set the Office Fan to 2). EGLO ultra-low fans always use percentage steps."
       }
     }
   }

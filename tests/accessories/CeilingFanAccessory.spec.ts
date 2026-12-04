@@ -79,17 +79,22 @@ describe('CeilingFanAccessory', () => {
       }
     });
 
-    it('supports discrete speed values and leaves other fans unchanged', async () => {
-      const { acc, accessory, bond } = buildEglo({ fan_speed_values: true });
+    it('uses percentage steps with fan_speed_values enabled and leaves other fans unchanged', async () => {
+      const { acc, accessory, bond, device } = buildEglo({ fan_speed_values: true });
       await Promise.resolve();
-      expect(acc.minStep).to.equal(1);
-      expect(acc.maxValue).to.equal(6);
-      await rotationSpeed(accessory).simulateSet(1);
+      expect(acc.minStep).to.equal(100 / 6);
+      expect(acc.maxValue).to.equal(100);
+      expect(rotationSpeed(accessory).getProps()).to.include({ minStep: 100 / 6, maxValue: 100 });
+      await rotationSpeed(accessory).simulateSet(17);
       sinon.assert.calledOnceWithExactly(bond.api.setUltraLow, 'ultra1');
-      const other = buildFan(FAN_ACTIONS_BASIC, 5, undefined, undefined,
+      for (const [step, expected] of [[33, 1], [50, 2], [67, 3], [83, 4], [100, 5]]) {
+        await rotationSpeed(accessory).simulateSet(step);
+        sinon.assert.calledWithExactly(bond.api.setEgloFanSpeed, device, expected);
+      }
+      const other = buildFan(FAN_ACTIONS_BASIC, 5, { fan_speed_values: true }, undefined,
         [{ fan_device_id: 'other', ultra_low_device_id: 'ultra1' }]);
-      expect(other.acc.maxValue).to.equal(100);
-      expect(other.acc.minStep).to.equal(20);
+      expect(other.acc.maxValue).to.equal(5);
+      expect(other.acc.minStep).to.equal(1);
     });
 
     it('preserves commanded power and speed across stale BPUP while still updating lights', async () => {
@@ -117,8 +122,8 @@ describe('CeilingFanAccessory', () => {
     it('uses the real fan for a zero speed and a normal speed after ultra low', async () => {
       const { accessory, bond, device } = buildEglo({ fan_speed_values: true });
       await Promise.resolve();
-      await rotationSpeed(accessory).simulateSet(1);
-      await rotationSpeed(accessory).simulateSet(2);
+      await rotationSpeed(accessory).simulateSet(100 / 6);
+      await rotationSpeed(accessory).simulateSet(200 / 6);
       sinon.assert.calledOnceWithExactly(bond.api.setEgloFanSpeed, device, 1);
       await rotationSpeed(accessory).simulateSet(0);
       sinon.assert.calledOnceWithExactly(bond.api.setEgloFanPower, device, false);
@@ -129,7 +134,7 @@ describe('CeilingFanAccessory', () => {
       await Promise.resolve();
       let release!: () => void;
       bond.api.setUltraLow.onFirstCall().returns(new Promise<void>(resolve => { release = resolve; }));
-      const speedRequest = rotationSpeed(accessory).simulateSet(1);
+      const speedRequest = rotationSpeed(accessory).simulateSet(100 / 6);
       await Promise.resolve();
       const powerRequest = fanOn(accessory).simulateSet(true);
       release();
@@ -280,6 +285,21 @@ describe('CeilingFanAccessory', () => {
       const { acc } = buildFan(FAN_ACTIONS_BASIC, 3, { fan_speed_values: true });
       expect(acc.minStep).to.equal(1);
       expect(acc.maxValue).to.equal(3);
+    });
+
+    it('propagates fan speed command errors', async () => {
+      const { accessory, bond, platform } = buildFan(FAN_ACTIONS_BASIC, 3);
+      await Promise.resolve();
+      bond.api.setFanSpeed.rejects(new Error('transmit queue full'));
+
+      try {
+        await rotationSpeed(accessory).simulateSet(33);
+        expect.fail('Expected fan speed command to fail');
+      } catch (error) {
+        expect((error as Error).message).to.equal('transmit queue full');
+      }
+
+      sinon.assert.calledOnce(platform.error);
     });
   });
 
