@@ -20,6 +20,7 @@ enum HTTPMethod {
 
 const flakeIdGen = new FlakeId();
 const DEFAULT_MAX_CONCURRENT_REQUESTS = 5;
+const SLOW_ACTION_WARNING_MS = 5000;
 
 export class BondApi {
   private bondToken: string;
@@ -125,7 +126,18 @@ export class BondApi {
   }
 
   private queueRequest(deviceId: string, action: Action, body: unknown, strict: boolean): Promise<void> {
+    const queuedAt = Date.now();
+    let started = false;
+    let warned = false;
+    const warning = setTimeout(() => {
+      warned = true;
+      const stage = started ? 'executing or waiting for Bond' : 'waiting for an earlier action';
+      this.platform.log.warn(
+        `Bond action ${action} for device ${deviceId} has been pending for 5 seconds (${stage}); HomeKit may time out.`,
+      );
+    }, SLOW_ACTION_WARNING_MS);
     const execute = async () => {
+      started = true;
       for (let attempt = 0; ; attempt++) {
         const delay = Math.max(0, this.lastActionAt + (this.ms_between_actions ?? 0) - Date.now());
         if (delay > 0) {
@@ -137,6 +149,15 @@ export class BondApi {
           return;
         } catch (error) {
           if (!strict || !axios.isAxiosError(error) || error.response?.data?._error_id !== 37 || attempt >= 2) {
+            if (strict && axios.isAxiosError(error)) {
+              const status = error.response?.status ?? 'N/A';
+              const bondErrorId = error.response?.data?._error_id;
+              const bondError = typeof bondErrorId === 'number' ? bondErrorId : 'N/A';
+              this.platform.log.error(
+                `Bond action ${action} for device ${deviceId} failed [status] ${status} ` +
+                `[code] ${error.code ?? 'N/A'} [Bond error] ${bondError}.`,
+              );
+            }
             throw error;
           }
           this.platform.log.warn(`Bond transmit queue full; retrying ${action} for device ${deviceId}.`);
@@ -146,7 +167,14 @@ export class BondApi {
     };
     const result = this.actionTail.then(execute);
     this.actionTail = result.then(() => undefined, () => undefined);
-    return result;
+    return result.finally(() => {
+      clearTimeout(warning);
+      if (warned) {
+        this.platform.log.info(
+          `Bond action ${action} for device ${deviceId} is no longer pending after ${Date.now() - queuedAt} ms.`,
+        );
+      }
+    });
   }
 
   public setUltraLow(deviceId: string): Promise<void> {

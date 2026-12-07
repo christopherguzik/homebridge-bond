@@ -214,11 +214,25 @@ export class CeilingFanAccessory implements BondAccessory  {
     this.fanService.rotationSpeed?.updateValue(speed * this.minStep);
   }
 
-  private runEgloCommand(command: () => Promise<void>): Promise<void> {
+  private runEgloCommand(kind: string, command: () => Promise<void>): Promise<void> {
     this.egloPending++;
-    const result = this.egloTail.then(command);
+    let started = false;
+    let warned = false;
+    const warning = setTimeout(() => {
+      warned = true;
+      const stage = started ? 'executing' : 'waiting for an earlier fan command';
+      this.platform.log.warn(`[${this.accessory.displayName}] EGLO fan ${kind} command has been pending for 5 seconds (${stage}).`);
+    }, 5000);
+    const result = this.egloTail.then(() => {
+      started = true;
+      return command();
+    });
     this.egloTail = result.then(() => undefined, () => undefined);
     return result.finally(() => {
+      clearTimeout(warning);
+      if (warned) {
+        this.platform.log.info(`[${this.accessory.displayName}] EGLO fan ${kind} command is no longer pending.`);
+      }
       this.egloPending--;
     });
   }
@@ -267,7 +281,7 @@ export class CeilingFanAccessory implements BondAccessory  {
     Observer.set(this.fanService.on, async (value) => {
       if (this.ultraLowDeviceId) {
         try {
-          await this.runEgloCommand(async () => {
+          await this.runEgloCommand('power', async () => {
             if (value === true && this.egloSpeed !== undefined) {
               await this.setEgloSpeed(bond, device, this.egloSpeed);
             } else {
@@ -292,6 +306,9 @@ export class CeilingFanAccessory implements BondAccessory  {
         .catch((error: string) => {
           this.platform.error(this.accessory, `Error setting fan power: ${error}`);
         });
+    }, {
+      onRequest: (value, current) => this.platform.debug(
+        this.accessory, `HomeKit fan power request: ${value} (current: ${current})`),
     });
   }
 
@@ -313,7 +330,7 @@ export class CeilingFanAccessory implements BondAccessory  {
           throw new Error(`Invalid EGLO fan speed: ${step}`);
         }
         try {
-          await this.runEgloCommand(async () => {
+          await this.runEgloCommand('speed', async () => {
             if (speed === 0) {
               await bond.api.setEgloFanPower(device, false);
               this.egloPower = false;
@@ -344,6 +361,9 @@ export class CeilingFanAccessory implements BondAccessory  {
           this.platform.error(this.accessory, `Error setting fan speed: ${error}`);
           throw error;
         });
+    }, {
+      onRequest: (value, current) => this.platform.debug(
+        this.accessory, `HomeKit fan speed request: ${value} (current: ${current})`),
     });
   }
 

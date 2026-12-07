@@ -312,6 +312,43 @@ describe('BondApi', () => {
       scope.done();
     });
 
+    it('warns about slow actions and actions waiting in the queue', async () => {
+      const clock = sinon.useFakeTimers();
+      let release!: () => void;
+      const request = sinon.stub(api as any, 'request');
+      request.onFirstCall().returns(new Promise<void>(resolve => { release = resolve; }));
+      request.onSecondCall().resolves();
+      const first = api.setFanSpeed(device, 2);
+      await Promise.resolve();
+      const second = api.setFanSpeed(device, 3);
+
+      await clock.tickAsync(5000);
+      sinon.assert.calledWithMatch((platform as any).log.warn, 'executing or waiting for Bond');
+      sinon.assert.calledWithMatch((platform as any).log.warn, 'waiting for an earlier action');
+      release();
+      await Promise.all([first, second]);
+      sinon.assert.calledTwice((platform as any).log.info);
+    });
+
+    it('logs safe Bond error details when a strict action fails', async () => {
+      nock(`http://${TEST_IP}`)
+        .put('/v2/devices/fan1/actions/SetSpeed', { argument: 3 })
+        .reply(400, { _error_id: 42 });
+
+      try {
+        await api.setFanSpeed(device, 3);
+        expect.fail('Expected action failure');
+      } catch (error) {
+        expect((error as Error).message).to.include('400');
+      }
+
+      const messages = (platform as any).log.error.args.map((args: string[]) => args[0]);
+      expect(messages.some((message: string) =>
+        message.includes('SetSpeed') && message.includes('[status] 400') && message.includes('[Bond error] 42'),
+      )).to.equal(true);
+      expect(messages.join(' ')).not.to.include(TEST_TOKEN);
+    });
+
     it('setBrightness sends SetBrightness with argument', async () => {
       stubAction('SetBrightness', { argument: 75 });
       await api.setBrightness(device, 75);

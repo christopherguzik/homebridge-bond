@@ -25,6 +25,16 @@ This plugin currently supports the following devices and features:
 
 You can view the backlog of features [here](https://github.com/aarons22/homebridge-bond/). Feel free to add a feature request in the Issues tab!
 
+## Diagnosing an unresponsive fan
+
+Enable Homebridge debug logging before reproducing the issue. The plugin logs HomeKit fan
+power and speed requests, including requests that match the current value. Warnings identify
+actions pending for at least five seconds and whether they are waiting behind another action.
+Failed strict fan actions include the HTTP status, network code and Bond error ID when available.
+If there is no request log, the plugin may not have received a fan command; an idle Home app
+error alone does not establish where communication failed. Save the logs before restarting
+Homebridge, and redact tokens, IP addresses and other sensitive information before sharing.
+
 ## Installation
 
 ### Bond Parameters

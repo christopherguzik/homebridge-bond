@@ -143,6 +143,25 @@ describe('CeilingFanAccessory', () => {
       sinon.assert.calledTwice(bond.api.setUltraLow);
     });
 
+    it('warns when an EGLO command waits behind another fan command', async () => {
+      const clock = sinon.useFakeTimers();
+      const { accessory, bond, platform } = buildEglo();
+      await Promise.resolve();
+      let release!: () => void;
+      bond.api.setUltraLow.returns(new Promise<void>(resolve => { release = resolve; }));
+      const first = rotationSpeed(accessory).simulateSet(100 / 6);
+      await Promise.resolve();
+      const second = fanOn(accessory).simulateSet(true);
+
+      await clock.tickAsync(5000);
+      sinon.assert.calledWithMatch(platform.log.warn, 'speed command has been pending for 5 seconds (executing)');
+      sinon.assert.calledWithMatch(platform.log.warn, 'power command has been pending for 5 seconds (waiting for an earlier fan command)');
+
+      release();
+      await Promise.all([first, second]);
+      sinon.assert.calledTwice(platform.log.info);
+    });
+
     it('propagates command errors instead of claiming success', async () => {
       const { accessory, bond, platform } = buildEglo();
       await Promise.resolve();
@@ -271,6 +290,18 @@ describe('CeilingFanAccessory', () => {
   // -------------------------------------------------------------------------
 
   describe('fan speed calculation', () => {
+    it('logs HomeKit fan requests even when their value is unchanged', async () => {
+      const { accessory, bond, platform } = buildFan(FAN_ACTIONS_BASIC, 3);
+      await Promise.resolve();
+      await fanOn(accessory).simulateSet(false);
+      await rotationSpeed(accessory).simulateSet(0);
+
+      sinon.assert.calledWith(platform.debug, accessory, 'HomeKit fan power request: false (current: false)');
+      sinon.assert.calledWith(platform.debug, accessory, 'HomeKit fan speed request: 0 (current: 0)');
+      sinon.assert.notCalled(bond.api.toggleFan);
+      sinon.assert.notCalled(bond.api.setFanSpeed);
+    });
+
     it('calculates minStep as floor(100/numSpeeds) for 3 speeds', () => {
       const { acc } = buildFan(FAN_ACTIONS_BASIC, 3);
       expect(acc.minStep).to.equal(33); // floor(100/3)

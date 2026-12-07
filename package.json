@@ -1,6 +1,6 @@
 {
   "name": "homebridge-bond-ultra-low-support-eglo",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "A homebridge plugin to control your Bond devices over the v2 API.",
   "license": "MIT",
   "main": "dist/index.js",
